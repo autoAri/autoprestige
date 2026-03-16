@@ -1,0 +1,416 @@
+import { useState, useEffect } from "react";
+
+const ADMIN_PASSWORD = "admin123";
+
+const defaultCars = [
+  { id: 1, brand: "BMW", model: "Série 3", year: 2022, price: 38500, km: 24000, fuel: "Essence", transmission: "Automatique", color: "Noir Saphir", description: "Véhicule en parfait état, première main, carnet d'entretien complet.", photos: ["https://images.unsplash.com/photo-1555215695-3004980ad54e?w=800&q=80"] },
+  { id: 2, brand: "Mercedes", model: "Classe C", year: 2021, price: 42000, km: 31000, fuel: "Diesel", transmission: "Automatique", color: "Gris Selenite", description: "Options premium, toit ouvrant panoramique, sièges en cuir chauffants.", photos: ["https://images.unsplash.com/photo-1618843479313-40f8afb4b4d8?w=800&q=80"] },
+  { id: 3, brand: "Audi", model: "A4", year: 2023, price: 45900, km: 12000, fuel: "Hybride", transmission: "Automatique", color: "Blanc Glacier", description: "Quasi-neuf, garantie constructeur active, pack sport S-Line.", photos: ["https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?w=800&q=80"] },
+];
+
+export default function App() {
+  const [cars, setCars] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [view, setView] = useState("home");
+  const [selectedCar, setSelectedCar] = useState(null);
+  const [selectedPhoto, setSelectedPhoto] = useState(0);
+  const [search, setSearch] = useState("");
+  const [filters, setFilters] = useState({ fuel: "", maxPrice: "" });
+  const [contactForm, setContactForm] = useState({ name: "", email: "", phone: "", message: "" });
+  const [contactSent, setContactSent] = useState(false);
+  const [adminAuth, setAdminAuth] = useState(false);
+  const [loginPwd, setLoginPwd] = useState("");
+  const [loginError, setLoginError] = useState(false);
+  const [newCar, setNewCar] = useState({ brand: "", model: "", year: "", price: "", km: "", fuel: "Essence", transmission: "Manuelle", color: "", description: "", photos: [""] });
+  const [editId, setEditId] = useState(null);
+  const [adminTab, setAdminTab] = useState("list");
+  const [saving, setSaving] = useState(false);
+  const [saveMsg, setSaveMsg] = useState("");
+
+  const fuels = ["Essence", "Diesel", "Hybride", "Électrique"];
+  const transmissions = ["Manuelle", "Automatique"];
+
+  useEffect(() => {
+    const link = document.createElement("link");
+    link.href = "https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700;800&display=swap";
+    link.rel = "stylesheet";
+    document.head.appendChild(link);
+    loadCars();
+  }, []);
+
+  const loadCars = async () => {
+    setLoading(true);
+    try {
+      const result = await window.storage.get("autoprestige-cars");
+      const stored = result ? JSON.parse(result.value) : null;
+      setCars(stored && stored.length > 0 ? stored : defaultCars);
+    } catch {
+      setCars(defaultCars);
+    }
+    setLoading(false);
+  };
+
+  const saveCars = async (updated) => {
+    setCars(updated);
+    try {
+      await window.storage.set("autoprestige-cars", JSON.stringify(updated));
+    } catch {}
+  };
+
+  const filtered = cars.filter((c) => {
+    const q = search.toLowerCase();
+    const matchSearch = !q || c.brand.toLowerCase().includes(q) || c.model.toLowerCase().includes(q);
+    const matchFuel = !filters.fuel || c.fuel === filters.fuel;
+    const matchPrice = !filters.maxPrice || c.price <= Number(filters.maxPrice);
+    return matchSearch && matchFuel && matchPrice;
+  });
+
+  const openDetail = (car) => {
+    setSelectedCar(car);
+    setSelectedPhoto(0);
+    setContactSent(false);
+    setContactForm({ name: "", email: "", phone: "", message: "" });
+    setView("detail");
+  };
+
+  const handleLogin = () => {
+    if (loginPwd === ADMIN_PASSWORD) { setAdminAuth(true); setLoginError(false); setView("admin"); }
+    else setLoginError(true);
+  };
+
+  const handleSaveCar = async () => {
+    if (!newCar.brand || !newCar.model || !newCar.price) return;
+    setSaving(true);
+    const car = { ...newCar, id: editId || Date.now(), year: Number(newCar.year), price: Number(newCar.price), km: Number(newCar.km), photos: newCar.photos.filter(Boolean) };
+    const updated = editId ? cars.map((c) => (c.id === editId ? car : c)) : [...cars, car];
+    await saveCars(updated);
+    setSaving(false);
+    setSaveMsg("✅ Annonce sauvegardée !");
+    setTimeout(() => setSaveMsg(""), 3000);
+    setEditId(null);
+    setNewCar({ brand: "", model: "", year: "", price: "", km: "", fuel: "Essence", transmission: "Manuelle", color: "", description: "", photos: [""] });
+    setAdminTab("list");
+  };
+
+  const handleEdit = (car) => {
+    setNewCar({ ...car, photos: car.photos?.length ? car.photos : [""] });
+    setEditId(car.id);
+    setAdminTab("add");
+  };
+
+  const handleDelete = async (id) => {
+    const updated = cars.filter((c) => c.id !== id);
+    await saveCars(updated);
+  };
+
+  const s = {
+    root: { fontFamily: "'Barlow', sans-serif", background: "#f0f4f8", minHeight: "100vh", color: "#1a2332" },
+    nav: { background: "linear-gradient(135deg, #0d1b2a 0%, #1b3a5c 100%)", padding: "0 2rem", display: "flex", alignItems: "center", justifyContent: "space-between", height: "70px", position: "sticky", top: 0, zIndex: 100, boxShadow: "0 4px 20px rgba(0,0,0,0.3)" },
+    logo: { color: "#fff", fontSize: "1.4rem", fontWeight: 700, letterSpacing: "2px", cursor: "pointer", textTransform: "uppercase", background: "none", border: "none" },
+    accent: { color: "#4fc3f7" },
+    navBtn: (a) => ({ background: a ? "#4fc3f7" : "transparent", color: a ? "#0d1b2a" : "#cbd5e1", border: "1px solid", borderColor: a ? "#4fc3f7" : "rgba(255,255,255,0.2)", padding: "0.45rem 1.2rem", borderRadius: "6px", cursor: "pointer", fontWeight: 600, fontSize: "0.85rem" }),
+    hero: { background: "linear-gradient(135deg, #0d1b2a 0%, #1b3a5c 60%, #0d1b2a 100%)", padding: "5rem 2rem 4rem", textAlign: "center", position: "relative" },
+    h1: { color: "#fff", fontSize: "clamp(2rem,5vw,3.5rem)", fontWeight: 800, marginBottom: "0.75rem", lineHeight: 1.1 },
+    sub: { color: "#94a3b8", fontSize: "1.1rem", marginBottom: "2.5rem" },
+    searchBox: { maxWidth: "700px", margin: "0 auto", display: "flex", gap: "0.75rem", flexWrap: "wrap", justifyContent: "center" },
+    searchInput: { flex: "1 1 250px", padding: "0.85rem 1.2rem", borderRadius: "10px", border: "none", fontSize: "1rem", background: "rgba(255,255,255,0.97)", outline: "none", color: "#1a2332" },
+    filterSelect: { padding: "0.85rem 1rem", borderRadius: "10px", border: "none", fontSize: "0.9rem", background: "rgba(255,255,255,0.97)", color: "#1a2332", cursor: "pointer" },
+    section: { maxWidth: "1300px", margin: "0 auto", padding: "2.5rem 1.5rem" },
+    secTitle: { fontSize: "1.7rem", fontWeight: 700, color: "#1b3a5c", marginBottom: "0.25rem" },
+    secSub: { color: "#64748b", marginBottom: "2rem", fontSize: "0.95rem" },
+    grid: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: "1.75rem" },
+    card: { background: "#fff", borderRadius: "16px", overflow: "hidden", boxShadow: "0 4px 20px rgba(27,58,92,0.1)", transition: "transform 0.2s, box-shadow 0.2s", cursor: "pointer" },
+    cardImg: { width: "100%", height: "200px", objectFit: "cover" },
+    cardBody: { padding: "1.25rem 1.5rem 1.5rem" },
+    brandLbl: { fontSize: "0.78rem", fontWeight: 700, color: "#4fc3f7", textTransform: "uppercase", letterSpacing: "1.5px" },
+    modelLbl: { fontSize: "1.25rem", fontWeight: 700, color: "#1b3a5c", margin: "0.1rem 0 0.6rem" },
+    meta: { display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "1rem" },
+    badge: { background: "#e8f4fd", color: "#1b6ca8", padding: "0.2rem 0.65rem", borderRadius: "20px", fontSize: "0.75rem", fontWeight: 600 },
+    price: { fontSize: "1.5rem", fontWeight: 800, color: "#1b3a5c" },
+    input: { padding: "0.75rem 1rem", borderRadius: "8px", border: "1.5px solid #e2e8f0", fontSize: "0.95rem", outline: "none", color: "#1a2332", background: "#f8fafc", width: "100%", boxSizing: "border-box" },
+    textarea: { width: "100%", padding: "0.75rem 1rem", borderRadius: "8px", border: "1.5px solid #e2e8f0", fontSize: "0.95rem", outline: "none", color: "#1a2332", minHeight: "100px", resize: "vertical", boxSizing: "border-box", background: "#f8fafc" },
+    btnPrimary: { background: "linear-gradient(135deg, #1b6ca8, #4fc3f7)", color: "#fff", border: "none", padding: "0.75rem 1.75rem", borderRadius: "10px", fontWeight: 700, fontSize: "0.95rem", cursor: "pointer" },
+    btnSecondary: { background: "transparent", color: "#1b6ca8", border: "2px solid #1b6ca8", padding: "0.7rem 1.5rem", borderRadius: "10px", fontWeight: 700, fontSize: "0.9rem", cursor: "pointer" },
+    btnDanger: { background: "#fee2e2", color: "#dc2626", border: "none", padding: "0.5rem 1rem", borderRadius: "8px", fontWeight: 600, cursor: "pointer", fontSize: "0.85rem" },
+    btnEdit: { background: "#e0f2fe", color: "#1b6ca8", border: "none", padding: "0.5rem 1rem", borderRadius: "8px", fontWeight: 600, cursor: "pointer", fontSize: "0.85rem" },
+    formCard: { background: "#fff", borderRadius: "16px", padding: "2rem", boxShadow: "0 4px 20px rgba(27,58,92,0.1)", marginTop: "2rem" },
+    formRow: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1rem", marginBottom: "1rem" },
+    success: { background: "#dcfce7", color: "#16a34a", padding: "1rem 1.5rem", borderRadius: "10px", fontWeight: 600, textAlign: "center" },
+    tabs: { display: "flex", gap: "1rem", marginBottom: "2rem" },
+    tabBtn: (a) => ({ padding: "0.6rem 1.5rem", borderRadius: "8px", border: "none", background: a ? "#1b3a5c" : "#e2e8f0", color: a ? "#fff" : "#64748b", fontWeight: 700, cursor: "pointer", fontSize: "0.9rem" }),
+    table: { width: "100%", background: "#fff", borderRadius: "12px", overflow: "hidden", boxShadow: "0 4px 20px rgba(27,58,92,0.1)", borderCollapse: "collapse" },
+    th: { background: "#1b3a5c", color: "#fff", padding: "1rem 1.2rem", textAlign: "left", fontSize: "0.85rem", fontWeight: 600 },
+    td: { padding: "0.9rem 1.2rem", borderBottom: "1px solid #f1f5f9", fontSize: "0.9rem", color: "#374151" },
+    loginWrap: { maxWidth: "420px", margin: "6rem auto", padding: "2.5rem", background: "#fff", borderRadius: "20px", boxShadow: "0 20px 60px rgba(27,58,92,0.15)", textAlign: "center" },
+    footer: { background: "#0d1b2a", color: "#94a3b8", textAlign: "center", padding: "2rem", fontSize: "0.9rem", marginTop: "4rem" },
+    backBtn: { background: "none", border: "none", color: "#1b6ca8", fontSize: "0.95rem", fontWeight: 600, cursor: "pointer", display: "flex", alignItems: "center", gap: "0.4rem", marginBottom: "1.5rem", padding: 0 },
+    specGrid: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.75rem", margin: "1.5rem 0" },
+    specItem: { background: "#f0f4f8", padding: "0.75rem 1rem", borderRadius: "10px" },
+    specLabel: { fontSize: "0.75rem", color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px", marginBottom: "0.2rem" },
+    specValue: { fontWeight: 700, color: "#1b3a5c", fontSize: "0.95rem" },
+    thumb: (a) => ({ width: "75px", height: "55px", objectFit: "cover", borderRadius: "8px", cursor: "pointer", border: a ? "3px solid #4fc3f7" : "3px solid transparent", opacity: a ? 1 : 0.6 }),
+    label: { fontSize: "0.8rem", color: "#64748b", fontWeight: 600, display: "block", marginBottom: "0.4rem" },
+    center: { textAlign: "center", padding: "4rem 2rem", color: "#64748b" },
+    spinner: { border: "4px solid #e2e8f0", borderTop: "4px solid #4fc3f7", borderRadius: "50%", width: "40px", height: "40px", animation: "spin 0.8s linear infinite", margin: "0 auto 1rem" },
+    infoBanner: { background: "linear-gradient(135deg, #0d1b2a, #1b3a5c)", color: "#94a3b8", textAlign: "center", padding: "0.6rem 1rem", fontSize: "0.8rem" },
+  };
+
+  const NavBar = ({ active }) => (
+    <nav style={s.nav}>
+      <button style={{ ...s.logo, fontFamily: "'Barlow', sans-serif" }} onClick={() => setView("home")}>
+        <span style={s.accent}>AUTO</span>PRESTIGE
+      </button>
+      <div style={{ display: "flex", gap: "1rem" }}>
+        <button style={s.navBtn(active === "home")} onClick={() => setView("home")}>Annonces</button>
+        <button style={s.navBtn(active === "admin")} onClick={() => adminAuth ? setView("admin") : setView("login")}>⚙️ Admin</button>
+      </div>
+    </nav>
+  );
+
+  if (view === "login") return (
+    <div style={s.root}>
+      <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
+      <NavBar />
+      <div style={s.loginWrap}>
+        <div style={{ fontSize: "2.5rem", marginBottom: "1rem" }}>🔐</div>
+        <h2 style={{ color: "#1b3a5c", marginBottom: "0.5rem" }}>Accès Administrateur</h2>
+        <p style={{ color: "#64748b", marginBottom: "2rem", fontSize: "0.9rem" }}>Entrez votre mot de passe pour gérer les annonces</p>
+        <input type="password" placeholder="Mot de passe" value={loginPwd}
+          onChange={(e) => setLoginPwd(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && handleLogin()}
+          style={{ ...s.input, textAlign: "center", marginBottom: "1rem", fontSize: "1.1rem" }} />
+        {loginError && <p style={{ color: "#dc2626", fontSize: "0.85rem", marginBottom: "0.75rem" }}>❌ Mot de passe incorrect</p>}
+        <button onClick={handleLogin} style={{ ...s.btnPrimary, width: "100%", marginBottom: "0.75rem" }}>Se connecter</button>
+        <button onClick={() => setView("home")} style={{ ...s.btnSecondary, width: "100%" }}>← Retour au site</button>
+        <p style={{ marginTop: "1.5rem", fontSize: "0.78rem", color: "#94a3b8", background: "#f8fafc", borderRadius: "8px", padding: "0.5rem" }}>🔑 Mot de passe démo : <strong>admin123</strong></p>
+      </div>
+    </div>
+  );
+
+  if (view === "admin") return (
+    <div style={s.root}>
+      <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
+      <NavBar active="admin" />
+      {saveMsg && <div style={{ ...s.success, borderRadius: 0, margin: 0 }}>{saveMsg}</div>}
+      <div style={{ maxWidth: "1100px", margin: "0 auto", padding: "2rem 1.5rem" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
+          <h1 style={s.secTitle}>Panneau Administrateur</h1>
+          <button style={{ ...s.navBtn(false), background: "#fee2e2", borderColor: "#dc2626", color: "#dc2626" }} onClick={() => { setAdminAuth(false); setView("home"); }}>🚪 Déconnexion</button>
+        </div>
+        <p style={s.secSub}>{cars.length} véhicule(s) en ligne · Données sauvegardées automatiquement 💾</p>
+        <div style={s.tabs}>
+          <button style={s.tabBtn(adminTab === "list")} onClick={() => setAdminTab("list")}>📋 Mes annonces ({cars.length})</button>
+          <button style={s.tabBtn(adminTab === "add")} onClick={() => { setEditId(null); setNewCar({ brand: "", model: "", year: "", price: "", km: "", fuel: "Essence", transmission: "Manuelle", color: "", description: "", photos: [""] }); setAdminTab("add"); }}>
+            ➕ {editId ? "Modifier l'annonce" : "Ajouter un véhicule"}
+          </button>
+        </div>
+
+        {adminTab === "list" && (
+          cars.length === 0 ? (
+            <div style={s.center}><p>Aucune annonce. Commencez par en ajouter une !</p></div>
+          ) : (
+            <div style={{ overflowX: "auto" }}>
+              <table style={s.table}>
+                <thead><tr>
+                  <th style={s.th}>Photo</th>
+                  <th style={s.th}>Véhicule</th>
+                  <th style={s.th}>Année</th>
+                  <th style={s.th}>Prix</th>
+                  <th style={s.th}>Kilométrage</th>
+                  <th style={s.th}>Actions</th>
+                </tr></thead>
+                <tbody>
+                  {cars.map((c) => (
+                    <tr key={c.id}>
+                      <td style={s.td}>
+                        {c.photos?.[0] ? <img src={c.photos[0]} alt="" style={{ width: "70px", height: "50px", objectFit: "cover", borderRadius: "6px" }} /> : "—"}
+                      </td>
+                      <td style={s.td}><strong>{c.brand} {c.model}</strong></td>
+                      <td style={s.td}>{c.year}</td>
+                      <td style={s.td}><strong style={{ color: "#1b3a5c" }}>{Number(c.price).toLocaleString()} €</strong></td>
+                      <td style={s.td}>{Number(c.km).toLocaleString()} km</td>
+                      <td style={{ ...s.td }}>
+                        <div style={{ display: "flex", gap: "0.5rem" }}>
+                          <button style={s.btnEdit} onClick={() => handleEdit(c)}>✏️ Modifier</button>
+                          <button style={s.btnDanger} onClick={() => handleDelete(c.id)}>🗑️</button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        )}
+
+        {adminTab === "add" && (
+          <div style={{ background: "#fff", borderRadius: "16px", padding: "2rem", boxShadow: "0 4px 20px rgba(27,58,92,0.1)" }}>
+            <h3 style={{ color: "#1b3a5c", marginBottom: "1.5rem", fontSize: "1.2rem" }}>{editId ? "✏️ Modifier l'annonce" : "➕ Nouvelle annonce"}</h3>
+            <div style={s.formRow}>
+              <div><label style={s.label}>MARQUE *</label><input style={s.input} placeholder="ex: BMW" value={newCar.brand} onChange={(e) => setNewCar({ ...newCar, brand: e.target.value })} /></div>
+              <div><label style={s.label}>MODÈLE *</label><input style={s.input} placeholder="ex: Série 3" value={newCar.model} onChange={(e) => setNewCar({ ...newCar, model: e.target.value })} /></div>
+            </div>
+            <div style={s.formRow}>
+              <div><label style={s.label}>ANNÉE</label><input style={s.input} type="number" placeholder="2023" value={newCar.year} onChange={(e) => setNewCar({ ...newCar, year: e.target.value })} /></div>
+              <div><label style={s.label}>PRIX (€) *</label><input style={s.input} type="number" placeholder="35000" value={newCar.price} onChange={(e) => setNewCar({ ...newCar, price: e.target.value })} /></div>
+            </div>
+            <div style={s.formRow}>
+              <div><label style={s.label}>KILOMÉTRAGE</label><input style={s.input} type="number" placeholder="25000" value={newCar.km} onChange={(e) => setNewCar({ ...newCar, km: e.target.value })} /></div>
+              <div><label style={s.label}>COULEUR</label><input style={s.input} placeholder="ex: Noir Métallisé" value={newCar.color} onChange={(e) => setNewCar({ ...newCar, color: e.target.value })} /></div>
+            </div>
+            <div style={s.formRow}>
+              <div><label style={s.label}>CARBURANT</label>
+                <select style={s.input} value={newCar.fuel} onChange={(e) => setNewCar({ ...newCar, fuel: e.target.value })}>
+                  {fuels.map((f) => <option key={f}>{f}</option>)}
+                </select>
+              </div>
+              <div><label style={s.label}>TRANSMISSION</label>
+                <select style={s.input} value={newCar.transmission} onChange={(e) => setNewCar({ ...newCar, transmission: e.target.value })}>
+                  {transmissions.map((t) => <option key={t}>{t}</option>)}
+                </select>
+              </div>
+            </div>
+            <div style={{ marginBottom: "1rem" }}>
+              <label style={s.label}>DESCRIPTION</label>
+              <textarea style={s.textarea} placeholder="Décrivez le véhicule en détail..." value={newCar.description} onChange={(e) => setNewCar({ ...newCar, description: e.target.value })} />
+            </div>
+            <div style={{ marginBottom: "1.5rem" }}>
+              <label style={s.label}>LIENS PHOTOS (URLs d'images)</label>
+              <p style={{ fontSize: "0.78rem", color: "#94a3b8", marginBottom: "0.75rem" }}>💡 Uploadez vos photos sur <strong>imgur.com</strong> ou <strong>imgbb.com</strong> (gratuit) et colle le lien ici</p>
+              {newCar.photos.map((p, i) => (
+                <div key={i} style={{ display: "flex", gap: "0.5rem", marginBottom: "0.5rem", alignItems: "center" }}>
+                  <input style={s.input} placeholder={`https://... (URL photo ${i + 1})`} value={p} onChange={(e) => { const ph = [...newCar.photos]; ph[i] = e.target.value; setNewCar({ ...newCar, photos: ph }); }} />
+                  {p && <img src={p} alt="" style={{ width: "50px", height: "40px", objectFit: "cover", borderRadius: "4px" }} onError={(e) => e.target.style.display = "none"} />}
+                  {newCar.photos.length > 1 && <button onClick={() => setNewCar({ ...newCar, photos: newCar.photos.filter((_, j) => j !== i) })} style={s.btnDanger}>✕</button>}
+                </div>
+              ))}
+              <button onClick={() => setNewCar({ ...newCar, photos: [...newCar.photos, ""] })} style={{ ...s.btnSecondary, fontSize: "0.85rem", padding: "0.45rem 1rem" }}>+ Ajouter une photo</button>
+            </div>
+            <div style={{ display: "flex", gap: "1rem", alignItems: "center" }}>
+              <button onClick={handleSaveCar} style={s.btnPrimary} disabled={saving}>{saving ? "⏳ Sauvegarde..." : editId ? "💾 Mettre à jour" : "✅ Publier l'annonce"}</button>
+              <button onClick={() => { setAdminTab("list"); setEditId(null); }} style={s.btnSecondary}>Annuler</button>
+            </div>
+          </div>
+        )}
+      </div>
+      <footer style={s.footer}>© 2024 <strong style={s.accent}>AutoPrestige</strong></footer>
+    </div>
+  );
+
+  if (view === "detail" && selectedCar) return (
+    <div style={s.root}>
+      <NavBar />
+      <div style={{ maxWidth: "1100px", margin: "0 auto", padding: "2rem 1.5rem" }}>
+        <button style={s.backBtn} onClick={() => setView("home")}>← Retour aux annonces</button>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "3rem", alignItems: "start" }}>
+          <div>
+            <img src={selectedCar.photos?.[selectedPhoto] || "https://via.placeholder.com/800x500?text=Pas+de+photo"} alt="" style={{ width: "100%", borderRadius: "16px", objectFit: "cover", height: "360px" }} />
+            {selectedCar.photos?.length > 1 && (
+              <div style={{ display: "flex", gap: "0.6rem", marginTop: "0.75rem", flexWrap: "wrap" }}>
+                {selectedCar.photos.map((p, i) => <img key={i} src={p} alt="" style={s.thumb(i === selectedPhoto)} onClick={() => setSelectedPhoto(i)} />)}
+              </div>
+            )}
+          </div>
+          <div>
+            <p style={s.brandLbl}>{selectedCar.brand}</p>
+            <h1 style={{ fontSize: "2rem", fontWeight: 800, color: "#1b3a5c", margin: "0.2rem 0 0.5rem" }}>{selectedCar.model}</h1>
+            <p style={{ color: "#64748b", marginBottom: "1.5rem", lineHeight: 1.6 }}>{selectedCar.description}</p>
+            <div style={{ fontSize: "2.2rem", fontWeight: 800, color: "#1b3a5c", marginBottom: "1.5rem" }}>
+              {Number(selectedCar.price).toLocaleString()} <span style={{ fontSize: "1.1rem", color: "#64748b", fontWeight: 400 }}>€ TTC</span>
+            </div>
+            <div style={s.specGrid}>
+              {[["Année", selectedCar.year], ["Kilométrage", `${Number(selectedCar.km).toLocaleString()} km`], ["Carburant", selectedCar.fuel], ["Transmission", selectedCar.transmission], ["Couleur", selectedCar.color || "—"]].map(([l, v]) => (
+                <div key={l} style={s.specItem}><div style={s.specLabel}>{l}</div><div style={s.specValue}>{v}</div></div>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div style={s.formCard}>
+          <p style={{ fontSize: "1.2rem", fontWeight: 700, color: "#1b3a5c", marginBottom: "1.25rem" }}>📩 Contacter le vendeur — {selectedCar.brand} {selectedCar.model}</p>
+          {contactSent ? (
+            <div style={s.success}>✅ Votre message a été envoyé ! Nous vous répondrons très vite.</div>
+          ) : (
+            <form onSubmit={(e) => { e.preventDefault(); setContactSent(true); }}>
+              <div style={s.formRow}>
+                <div><label style={s.label}>VOTRE NOM</label><input required style={s.input} placeholder="Jean Dupont" value={contactForm.name} onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })} /></div>
+                <div><label style={s.label}>EMAIL</label><input required type="email" style={s.input} placeholder="jean@email.com" value={contactForm.email} onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })} /></div>
+              </div>
+              <div style={{ marginBottom: "1rem" }}><label style={s.label}>TÉLÉPHONE</label><input style={s.input} placeholder="+41 79 000 00 00" value={contactForm.phone} onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })} /></div>
+              <div style={{ marginBottom: "1.25rem" }}><label style={s.label}>MESSAGE</label><textarea required style={s.textarea} placeholder={`Bonjour, je suis intéressé(e) par votre ${selectedCar.brand} ${selectedCar.model}...`} value={contactForm.message} onChange={(e) => setContactForm({ ...contactForm, message: e.target.value })} /></div>
+              <button type="submit" style={s.btnPrimary}>Envoyer ma demande →</button>
+            </form>
+          )}
+        </div>
+      </div>
+      <footer style={s.footer}>© 2024 <strong style={s.accent}>AutoPrestige</strong> — Tous droits réservés</footer>
+    </div>
+  );
+
+  return (
+    <div style={s.root}>
+      <style>{`@keyframes spin{to{transform:rotate(360deg)}}`}</style>
+      <NavBar active="home" />
+      <div style={s.hero}>
+        <div style={{ position: "absolute", inset: 0, background: "radial-gradient(ellipse at 30% 50%, rgba(79,195,247,0.08) 0%, transparent 60%)", pointerEvents: "none" }} />
+        <h1 style={s.h1}>Trouvez votre<br /><span style={s.accent}>véhicule idéal</span></h1>
+        <p style={s.sub}>{loading ? "Chargement..." : `${cars.length} véhicule${cars.length > 1 ? "s" : ""} disponible${cars.length > 1 ? "s" : ""}`}</p>
+        <div style={s.searchBox}>
+          <input style={s.searchInput} placeholder="🔍 Rechercher une marque ou un modèle..." value={search} onChange={(e) => setSearch(e.target.value)} />
+          <select style={s.filterSelect} value={filters.fuel} onChange={(e) => setFilters({ ...filters, fuel: e.target.value })}>
+            <option value="">Tous carburants</option>
+            {fuels.map((f) => <option key={f}>{f}</option>)}
+          </select>
+          <select style={s.filterSelect} value={filters.maxPrice} onChange={(e) => setFilters({ ...filters, maxPrice: e.target.value })}>
+            <option value="">Prix max</option>
+            <option value="20000">20 000 €</option>
+            <option value="35000">35 000 €</option>
+            <option value="50000">50 000 €</option>
+            <option value="80000">80 000 €</option>
+          </select>
+        </div>
+      </div>
+
+      <div style={s.section}>
+        <h2 style={s.secTitle}>Nos annonces</h2>
+        <p style={s.secSub}>{filtered.length} résultat(s) · Gérez vos annonces via ⚙️ Admin</p>
+        {loading ? (
+          <div style={s.center}><div style={s.spinner} /><p>Chargement des annonces...</p></div>
+        ) : filtered.length === 0 ? (
+          <div style={s.center}>
+            <div style={{ fontSize: "3rem" }}>🔍</div>
+            <p style={{ fontSize: "1.1rem", fontWeight: 600 }}>Aucun véhicule ne correspond</p>
+            <button style={{ ...s.btnPrimary, marginTop: "1rem" }} onClick={() => { setSearch(""); setFilters({ fuel: "", maxPrice: "" }); }}>Réinitialiser les filtres</button>
+          </div>
+        ) : (
+          <div style={s.grid}>
+            {filtered.map((car) => (
+              <div key={car.id} style={s.card} onClick={() => openDetail(car)}
+                onMouseEnter={(e) => { e.currentTarget.style.transform = "translateY(-6px)"; e.currentTarget.style.boxShadow = "0 16px 40px rgba(27,58,92,0.2)"; }}
+                onMouseLeave={(e) => { e.currentTarget.style.transform = "translateY(0)"; e.currentTarget.style.boxShadow = "0 4px 20px rgba(27,58,92,0.1)"; }}>
+                <img src={car.photos?.[0] || "https://via.placeholder.com/800x400?text=Pas+de+photo"} alt="" style={s.cardImg}
+                  onError={(e) => { e.target.src = "https://via.placeholder.com/800x400?text=Photo+indisponible"; }} />
+                <div style={s.cardBody}>
+                  <p style={s.brandLbl}>{car.brand}</p>
+                  <p style={s.modelLbl}>{car.model} · {car.year}</p>
+                  <div style={s.meta}>
+                    <span style={s.badge}>⛽ {car.fuel}</span>
+                    <span style={s.badge}>⚙️ {car.transmission}</span>
+                    <span style={s.badge}>📍 {Number(car.km).toLocaleString()} km</span>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+                    <div style={s.price}>{Number(car.price).toLocaleString()} <span style={{ fontSize: "0.95rem", color: "#64748b", fontWeight: 400 }}>€</span></div>
+                    <span style={{ fontSize: "0.85rem", color: "#4fc3f7", fontWeight: 700 }}>Voir le détail →</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+      <footer style={s.footer}>
+        <p style={{ marginBottom: "0.4rem" }}>© 2024 <strong style={s.accent}>AutoPrestige</strong> — Tous droits réservés</p>
+        <p style={{ fontSize: "0.78rem" }}>⚙️ Accès admin → Cliquez sur "Admin" · Mot de passe : <strong>admin123</strong></p>
+      </footer>
+    </div>
+  );
+}
